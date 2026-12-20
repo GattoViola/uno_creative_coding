@@ -6,6 +6,8 @@
 
   const PASSO = 2;
   const SATURAZIONE_MIN = 0.4;
+  const SATURAZIONE_MIN_VERDE = 0.25;
+  const CONFINE_GIALLO_VERDE = 60;
   const LUMINOSITA_MIN = 0.25;
   const SIMBOLO_MIN = 0.0005;
   const FOTOGRAMMI_STABILI = 10;
@@ -15,6 +17,10 @@
 
   const FONT_CARTE = 'Unisoft77';
   const PESI_CARTE = [300, 500, 700, 900];
+  const FONT_OVALE = ['Futura', 'Avenir Next', 'Helvetica Neue', 'Arial'];
+  const PESI_OVALE = [700, 900];
+  const TIPI_CARTE = ['uni', 'ovale'];
+  const MEMORIA_TIPO = 'uni-tipo-carte';
   const LATO_MODELLO = 32;
   const PASSO_ROTAZIONE = 5;
   const SOMIGLIANZA_MIN = 0.55;
@@ -108,7 +114,8 @@
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
     const delta = max - min;
-    if (max / 255 < LUMINOSITA_MIN || delta / max < SATURAZIONE_MIN) return -1;
+    const saturazione = delta / max;
+    if (max / 255 < LUMINOSITA_MIN || saturazione < SATURAZIONE_MIN_VERDE) return -1;
 
     let tinta;
     if (max === r) tinta = ((g - b) / delta) % 6;
@@ -116,9 +123,10 @@
     else tinta = (r - g) / delta + 4;
     tinta = (tinta * 60 + 360) % 360;
 
+    if (tinta >= CONFINE_GIALLO_VERDE && tinta < 170) return 2;
+    if (saturazione < SATURAZIONE_MIN) return -1;
     if (tinta < 20 || tinta >= 330) return 0;
-    if (tinta < 75) return 1;
-    if (tinta < 170) return 2;
+    if (tinta < CONFINE_GIALLO_VERDE) return 1;
     if (tinta < 270) return 3;
     return -1;
   }
@@ -208,6 +216,81 @@
     }
 
     const minimo = (SIMBOLO_MIN * canvas.width * canvas.height) / (PASSO * PASSO);
+
+    if (tipoCarte === 'ovale') {
+      const vistoIsole = new Uint8Array(griglia.length);
+      let migliore = null;
+      const isole = [];
+      const tutte = [];
+      for (let inizio = 0; inizio < griglia.length; inizio += 1) {
+        if (griglia[inizio] < 0 || vistoIsole[inizio]) continue;
+        const colore = griglia[inizio];
+        const isola = { n: 0, celle: [], minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+        let chiusa = true;
+        let altri = 0;
+        let cima = 0;
+        pila[cima++] = inizio;
+        vistoIsole[inizio] = 1;
+        while (cima > 0) {
+          const cella = pila[--cima];
+          const gx = cella % colonne;
+          const gy = (cella - gx) / colonne;
+          const x = zx + gx * PASSO;
+          const y = zy + gy * PASSO;
+          isola.n += 1;
+          isola.celle.push(x, y);
+          isola.minX = Math.min(isola.minX, x);
+          isola.maxX = Math.max(isola.maxX, x);
+          isola.minY = Math.min(isola.minY, y);
+          isola.maxY = Math.max(isola.maxY, y);
+          if (gx === 0 || gy === 0 || gx === colonne - 1 || gy === righe - 1) chiusa = false;
+          const vicini = [
+            gx > 0 ? cella - 1 : -1,
+            gx < colonne - 1 ? cella + 1 : -1,
+            gy > 0 ? cella - colonne : -1,
+            gy < righe - 1 ? cella + colonne : -1,
+          ];
+          for (const v of vicini) {
+            if (v < 0 || vistoIsole[v]) continue;
+            if (griglia[v] === colore) {
+              vistoIsole[v] = 1;
+              pila[cima++] = v;
+            } else if (griglia[v] >= 0) {
+              altri += 1;
+            }
+          }
+        }
+        if (altri > isola.n * 0.1) chiusa = false;
+        if (chiusa && isola.n >= minimo) isole.push({ ...isola, colore });
+        if (isola.n >= minimo) tutte.push({ ...isola, colore });
+      }
+      const conti = [0, 0, 0, 0];
+      tutte.forEach((pezzo) => (conti[pezzo.colore] += pezzo.n));
+      const coloreCarta = conti.indexOf(Math.max(...conti));
+      const carta = tutte.filter((pezzo) => pezzo.colore === coloreCarta);
+      if (carta.length) {
+        const centroX = (Math.min(...carta.map((c) => c.minX)) + Math.max(...carta.map((c) => c.maxX))) / 2;
+        const centroY = (Math.min(...carta.map((c) => c.minY)) + Math.max(...carta.map((c) => c.maxY))) / 2;
+        const distanza = (c) => {
+          let sx = 0;
+          let sy = 0;
+          for (let k = 0; k < c.celle.length; k += 2) {
+            sx += c.celle[k];
+            sy += c.celle[k + 1];
+          }
+          return Math.hypot((2 * sx) / c.celle.length - centroX, (2 * sy) / c.celle.length - centroY);
+        };
+        migliore = isole.filter((c) => c.colore === coloreCarta).sort((a, b) => distanza(a) - distanza(b))[0] ?? null;
+      }
+      if (migliore) {
+        migliore.cx = (migliore.minX + migliore.maxX) / 2;
+        migliore.cy = (migliore.minY + migliore.maxY) / 2;
+        migliore.lato = Math.max(migliore.maxX - migliore.minX, migliore.maxY - migliore.minY) + PASSO;
+        const descritto = descriviGruppo([migliore]);
+        if (descritto) return { ...descritto, isola: true };
+      }
+    }
+
     const buchi = [];
     for (let inizio = 0; inizio < griglia.length; inizio += 1) {
       if (griglia[inizio] >= 0 || visitato[inizio]) continue;
@@ -624,6 +707,39 @@
     );
   }
 
+  let tipoCarte = 'uni';
+  try {
+    const salvato = localStorage.getItem(MEMORIA_TIPO);
+    if (TIPI_CARTE.includes(salvato)) tipoCarte = salvato;
+  } catch {}
+
+  function cifraIsolata(data, colore, lato) {
+    const cifra = new Uint8Array(lato * lato);
+    const visto = new Uint8Array(lato * lato);
+    const delColore = (i) => coloreDelPixel(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) === colore;
+    for (let inizio = 0; inizio < cifra.length; inizio += 1) {
+      if (visto[inizio] || !delColore(inizio)) continue;
+      const pezzo = [];
+      let libero = true;
+      const pila = [inizio];
+      visto[inizio] = 1;
+      while (pila.length) {
+        const i = pila.pop();
+        pezzo.push(i);
+        const x = i % lato;
+        const y = (i - x) / lato;
+        if (x === 0 || y === 0 || x === lato - 1 || y === lato - 1) libero = false;
+        for (const v of [x > 0 ? i - 1 : -1, x < lato - 1 ? i + 1 : -1, i - lato, i + lato]) {
+          if (v < 0 || v >= cifra.length || visto[v] || !delColore(v)) continue;
+          visto[v] = 1;
+          pila.push(v);
+        }
+      }
+      if (libero && pezzo.length > 20) pezzo.forEach((i) => (cifra[i] = 1));
+    }
+    return cifra;
+  }
+
   function ritagliaSimbolo(simbolo) {
     const lato = LATO_LETTURA;
     lettura.width = lato;
@@ -660,6 +776,7 @@
       if (i >= lato) pila.push(i - lato);
       if (i < inchiostro.length - lato) pila.push(i + lato);
     }
+    if (simbolo.isola) return cifraIsolata(data, colore, lato);
     return inchiostro;
   }
 
@@ -712,12 +829,20 @@
     const ctxFoglio = foglio.getContext('2d', { willReadFrequently: true });
     const nuovi = [];
 
+    const caratteri = [];
     for (const peso of PESI_CARTE) {
       const caricati = await document.fonts.load(`${peso} 160px "${FONT_CARTE}"`, GLIFI_AMMESSI.join(''));
       if (!caricati.length) console.warn(`[UniWebcam] font ${FONT_CARTE} ${peso} non caricato: le carte verranno confrontate con il font di sistema.`);
+      caratteri.push({ font: `${peso} 120px "${FONT_CARTE}"`, tipo: 'uni' });
+    }
+    for (const famiglia of FONT_OVALE) {
+      for (const peso of PESI_OVALE) caratteri.push({ font: `${peso} 120px "${famiglia}", sans-serif`, tipo: 'ovale' });
+    }
+
+    for (const { font, tipo } of caratteri) {
       for (const testo of GLIFI_AMMESSI) {
         ctxFoglio.clearRect(0, 0, lato, lato);
-        ctxFoglio.font = `${peso} 120px "${FONT_CARTE}"`;
+        ctxFoglio.font = font;
         ctxFoglio.textAlign = 'center';
         ctxFoglio.textBaseline = 'middle';
         ctxFoglio.fillText(SIMBOLO_AL_CENTRO[testo] ?? testo, lato / 2, lato / 2);
@@ -729,7 +854,7 @@
 
         for (let gradi = 0; gradi < 360; gradi += PASSO_ROTAZIONE) {
           const angolo = (gradi * Math.PI) / 180;
-          nuovi.push({ testo, angolo, maschera: normalizza(punti, angolo) });
+          nuovi.push({ testo, angolo, tipo, maschera: normalizza(punti, angolo) });
         }
       }
     }
@@ -836,6 +961,7 @@
 
     const migliori = new Map();
     for (const modello of modelli) {
+      if (tipoCarte === 'uni' && modello.tipo !== 'uni') continue;
       const punteggio = somiglianza(maschera, modello.maschera);
       if (punteggio > (migliori.get(modello.testo)?.punteggio ?? -1)) {
         migliori.set(modello.testo, { testo: modello.testo, angolo: modello.angolo, punteggio });
@@ -945,7 +1071,15 @@
     console.debug(`[UniWebcam] carta ${testo} ${simbolo.colore}`);
     const colore = simbolo.cambiaColore || simbolo.retro ? null : simbolo.colore;
     const carta = testo === LETTURA_DUE_CARTE ? '+2' : testo;
-    window.dispatchEvent(new CustomEvent('carta-rilevata', { detail: { carta, colore } }));
+    let inclinazione = /^\d$/.test(carta) && Number.isFinite(simbolo.asse) ? simbolo.asse + Math.PI / 2 : 0;
+    if (inclinazione > Math.PI / 2) inclinazione -= Math.PI;
+    const posizione = {
+      x: simbolo.cx / canvas.width,
+      y: simbolo.cy / canvas.height,
+      lato: simbolo.lato / canvas.width,
+      angolo: inclinazione,
+    };
+    window.dispatchEvent(new CustomEvent('carta-rilevata', { detail: { carta, colore, posizione } }));
   }
 
   function copiaImmagine() {
@@ -1036,5 +1170,16 @@
     coloreRilevato: () => coloreStabile,
     letturaAttuale: () => (precedente && modelli ? riconosci(precedente) : null),
     ultimoSimbolo: () => precedente,
+    tipoCarte: () => tipoCarte,
+    impostaTipoCarte(tipo) {
+      if (!TIPI_CARTE.includes(tipo)) return;
+      tipoCarte = tipo;
+      voti = [];
+      ultimaGiocata = null;
+      try {
+        localStorage.setItem(MEMORIA_TIPO, tipo);
+      } catch {}
+      console.info(`[UniWebcam] carte: ${tipo}`);
+    },
   });
 })();

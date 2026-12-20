@@ -1,3 +1,7 @@
+html[data-finale] {
+  overflow: hidden;
+}
+
 .finale {
   --margine: min(5.3vw, 5.3vh);
   --lato-finale: min(50vw - 2 * var(--margine), 100dvh - 2 * var(--margine));
@@ -17,16 +21,37 @@
   top: var(--finale-y, calc(var(--margine) + (100dvh - 2 * var(--margine) - var(--lato-finale)) / 2));
   width: var(--finale-larghezza, var(--lato-finale));
   height: var(--finale-altezza, var(--lato-finale));
-  overflow: hidden;
-  border-radius: var(--finale-raggio, calc(var(--lato-finale) / 100));
-  background: #000;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--altezza-dati, 44%);
+  row-gap: var(--gap-finale);
+  transition:
+    grid-template-rows 0.7s cubic-bezier(0.65, 0, 0.35, 1),
+    row-gap 0.7s cubic-bezier(0.65, 0, 0.35, 1);
+  background: var(--sfondo);
   color: var(--bianco);
   container-type: size;
-  transition: background-color var(--durata-sfondo) var(--curva-finale);
+  --gap-finale: 1.2cqw;
+  --raggio-grande: 2.4cqw;
+  --raggio-piccolo: 0.9cqw;
 }
 
-.finale.colorata .pannello {
-  background: var(--accento);
+.finale .pannello.intero {
+  grid-template-rows: minmax(0, 1fr) 0%;
+  row-gap: 0px;
+}
+
+.finale .fondo-finale {
+  fill: #000;
+  transition: fill var(--durata-sfondo) var(--curva-finale);
+}
+
+.finale.colorata .fondo-finale {
+  fill: var(--accento);
+}
+
+.finale .poster-finale {
+  position: relative;
+  min-height: 0;
 }
 
 .finale .etichetta-sopra {
@@ -59,43 +84,202 @@
 }
 
 .finale .dati-finale {
-  position: absolute;
-  top: 62%;
-  right: 5%;
-  bottom: 5%;
-  left: 5%;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  column-gap: 3cqw;
+  grid-template-columns: minmax(0, 2.75fr) minmax(0, 1fr);
+  column-gap: var(--gap-finale);
   font-family: var(--carattere);
-  font-size: max(9px, 1.45cqw);
-  line-height: 1.25;
+  font-style: normal;
+  font-size: max(8px, 1.2cqw);
+  line-height: 1.3;
 }
 
 .finale .colonna-finale {
   display: flex;
   flex-direction: column;
-  gap: 1.4em;
+  gap: 1em;
+  overflow: hidden;
   min-width: 0;
+  min-height: 0;
 }
 
-.finale .gruppi-partita {
+.finale .blocco-finale {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8em;
+  min-height: 0;
+}
+
+.finale .colonna-finale[data-colonna='partita'] .blocco-finale {
+  flex: 1;
+}
+
+.finale .riga-finale.testa-finale {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: none;
+  height: 1.45em;
+  padding: 0 0.3em 0 0.25em;
+  border-radius: var(--raggio-piccolo) var(--raggio-piccolo) 0 0;
+  font-size: 1.75em;
+  font-weight: 300;
+  line-height: 1;
+  text-transform: uppercase;
+  background: var(--accento);
+  color: var(--su-accento);
+  opacity: 0;
+  transition: opacity var(--durata-riga) ease;
+}
+
+.finale .riga-finale.testa-finale.visibile {
+  opacity: 1;
+}
+
+.finale .riga-finale.testa-finale.vincitore {
+  background: var(--bianco);
+  color: var(--accento);
+  transition:
+    opacity var(--durata-riga) ease,
+    color var(--durata-sfondo) var(--curva-finale);
+}
+
+.finale .riga-finale.grafico-finale {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: 3cqw;
+  grid-template-columns: 2.6em minmax(0, 1fr) 2.4em;
+  flex: 1;
+  min-height: 2em;
+  padding: 0.5em 0 0.4em;
+}
+
+.finale .etichette-grafico {
+  position: relative;
+  margin-bottom: 1.1em;
+}
+
+.finale .etichette-grafico span {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+  font-size: 0.85em;
+  color: var(--bianco-tenue);
+}
+
+.finale .conteggi-grafico span {
+  left: auto;
+  right: 0;
+  color: var(--bianco);
+}
+
+.finale .area-grafico {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 0.8em;
+  row-gap: 0.3em;
+  min-height: 0;
+  clip-path: inset(-10% 100% -10% -6%);
+  transition: clip-path 1.1s var(--curva-finale);
+}
+
+.finale .riga-finale.visibile .area-grafico {
+  clip-path: inset(-10% -3% -10% -6%);
+}
+
+.finale .area-grafico svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.finale .griglia-grafico line,
+.finale .tacche-grafico line,
+.finale .righello-grafico line {
+  stroke: rgb(255 255 255 / 0.22);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  shape-rendering: crispEdges;
+}
+
+.finale .griglia-grafico .tratteggio {
+  stroke: rgb(255 255 255 / 0.35);
+  stroke-dasharray: 1 3;
+}
+
+.finale .griglia-grafico .tratteggio.spento {
+  stroke: rgb(255 255 255 / 0.15);
+}
+
+.finale .tacche-grafico line,
+.finale .righello-grafico line {
+  stroke: rgb(255 255 255 / 0.55);
+}
+
+.finale .linea-grafico {
+  fill: none;
+  stroke: var(--accento);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.finale .punto-grafico {
+  stroke: #ececec;
+  stroke-width: 6;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.finale .punto-grafico.ultimo {
+  stroke-width: 11;
+}
+
+.finale .picco-finale {
+  flex: 1;
+  gap: 0;
+}
+
+.finale .riga-finale.quadro-picco {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  border-radius: 0 0 var(--raggio-grande) var(--raggio-grande);
+  background: var(--accento);
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(0.5em);
+  transition:
+    opacity var(--durata-riga) ease,
+    transform var(--durata-riga) ease;
+}
+
+.finale .riga-finale.quadro-picco.visibile {
+  opacity: 1;
+  transform: none;
+}
+
+.finale .quadro-picco svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  --scala-poster: 2.2;
 }
 
 .finale .gruppo-finale {
   display: grid;
-  grid-template-columns: 9.5em minmax(0, 1fr);
-  column-gap: 0.6em;
-  row-gap: 0.15em;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.8em;
+  row-gap: 0.12em;
   align-content: start;
   margin: 0;
+  padding: 0 0.45em;
 }
 
-.finale .colonna-finale[data-colonna='giocatori'] .gruppo-finale {
-  grid-template-columns: 7.5em minmax(0, 1fr);
+.finale .tabelle-finale {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--gap-finale);
 }
 
 .finale .riga-finale {
@@ -109,12 +293,10 @@
 .finale .riga-finale dd {
   margin: 0;
   font-weight: 400;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 
-.finale .colonna-finale[data-colonna='giocatori'] .riga-finale:first-child > * {
-  font-weight: 800;
-}
 
 .finale .riga-finale > * {
   opacity: 0;
@@ -131,7 +313,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .finale .riga-finale > *,
-  .finale .pannello {
+  .finale .poster-finale {
     transition: none;
   }
 }

@@ -11,8 +11,9 @@
     giallo: 'giallo',
     gialla: 'giallo',
     yellow: 'giallo',
-    verde: 'verde',
-    green: 'verde',
+    rosa: 'rosso',
+    pink: 'rosso',
+    magenta: 'rosso',
     blu: 'blu',
     blue: 'blu',
     blou: 'blu',
@@ -63,6 +64,15 @@
       riconoscimento.maxAlternatives = 3;
 
       let finito = false;
+      let muto = false;
+
+      function arrenditi(motivo) {
+        console.warn('[UniVoce] microfono non disponibile, scegli il colore con i tasti r/y/g/b:', motivo);
+        muto = true;
+        try {
+          riconoscimento.abort();
+        } catch {}
+      }
       const scadenza = setTimeout(() => chiudi(null), DURATA_ASCOLTO);
 
       function chiudi(colore) {
@@ -90,17 +100,16 @@
 
       riconoscimento.addEventListener('error', (e) => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
-          console.warn('[UniVoce] microfono non disponibile:', e.error);
-          chiudi(null);
+          arrenditi(e.error);
         }
       });
 
       riconoscimento.addEventListener('end', () => {
-        if (finito) return;
+        if (finito || muto) return;
         try {
           riconoscimento.start();
-        } catch {
-          chiudi(null);
+        } catch (errore) {
+          arrenditi(errore);
         }
       });
 
@@ -108,8 +117,7 @@
       try {
         riconoscimento.start();
       } catch (errore) {
-        console.warn('[UniVoce] il riconoscimento vocale non parte:', errore);
-        chiudi(null);
+        arrenditi(errore);
       }
     });
   }

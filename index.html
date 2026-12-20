@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="css/cambio.css" />
     <link rel="stylesheet" href="css/finale.css" />
     <link rel="stylesheet" href="css/piu-due.css" />
+    <link rel="stylesheet" href="css/pannello.css" />
   </head>
 
   <body>
@@ -65,44 +66,50 @@
 
     <div class="finale" id="finale" role="region" aria-label="Game summary" hidden>
       <div class="pannello">
-        <svg class="disegno-finale" aria-hidden="true">
-          <defs>
-            <clipPath id="finale-rivela">
-              <rect class="rivela" x="0" y="0" width="0" height="0" />
-            </clipPath>
-            <clipPath id="finale-rivela-sopra">
-              <rect class="rivela-sopra" x="0" y="0" width="0" height="0" />
+        <div class="poster-finale">
+          <svg class="disegno-finale" aria-hidden="true">
+            <defs>
+              <clipPath id="finale-rivela">
+                <rect class="rivela" x="0" y="0" width="0" height="0" />
+              </clipPath>
+              <clipPath id="finale-rivela-sopra">
+                <rect class="rivela-sopra" x="0" y="0" width="0" height="0" />
+              </clipPath>
+              <clipPath id="finale-fondo">
+              <rect class="ritaglio-fondo" x="0" y="0" width="0" height="0" />
             </clipPath>
             <clipPath id="finale-etichetta">
-              <rect class="ritaglio-etichetta" x="0" y="0" width="0" height="0" />
-            </clipPath>
-          </defs>
-          <g class="guide">
-            <line data-guida="maiuscole-sopra" />
-            <line data-guida="base-sopra" />
-            <line data-guida="maiuscole" />
-            <line data-guida="minuscole" />
-            <line data-guida="base" />
-            <line data-guida="discendenti" />
-            <line data-guida="sinistra" />
-            <line data-guida="colonna" />
-            <line data-guida="destra" />
-          </g>
-          <g class="parola-sopra">
-            <text class="titolo-finale" data-titolo="iniziale" x="0" y="0">UNI</text>
-            <text class="titolo-finale" data-titolo="sopra" x="0" y="0" clip-path="url(#finale-rivela-sopra)"></text>
-            <rect class="etichetta-sopra" x="0" y="0" width="0" height="0" />
-            <text
-              class="titolo-finale titolo-inverso"
-              data-titolo="inverso"
-              x="0"
-              y="0"
-              clip-path="url(#finale-etichetta)"></text>
-          </g>
-          <g class="parola-finale">
-            <text class="titolo-finale" data-titolo="vincitore" x="0" y="0" clip-path="url(#finale-rivela)"></text>
-          </g>
-        </svg>
+                <rect class="ritaglio-etichetta" x="0" y="0" width="0" height="0" />
+              </clipPath>
+            </defs>
+            <rect class="fondo-finale" x="0" y="0" width="0" height="0" />
+            <g class="guide" clip-path="url(#finale-fondo)">
+              <line data-guida="maiuscole-sopra" />
+              <line data-guida="base-sopra" />
+              <line data-guida="maiuscole" />
+              <line data-guida="minuscole" />
+              <line data-guida="base" />
+              <line data-guida="discendenti" />
+              <line data-guida="sinistra" />
+              <line data-guida="colonna" />
+              <line data-guida="destra" />
+            </g>
+            <g class="parola-sopra">
+              <text class="titolo-finale" data-titolo="iniziale" x="0" y="0">UNI</text>
+              <text class="titolo-finale" data-titolo="sopra" x="0" y="0" clip-path="url(#finale-rivela-sopra)"></text>
+              <rect class="etichetta-sopra" x="0" y="0" width="0" height="0" />
+              <text
+                class="titolo-finale titolo-inverso"
+                data-titolo="inverso"
+                x="0"
+                y="0"
+                clip-path="url(#finale-etichetta)"></text>
+            </g>
+            <g class="parola-finale">
+              <text class="titolo-finale" data-titolo="vincitore" x="0" y="0" clip-path="url(#finale-rivela)"></text>
+            </g>
+          </svg>
+        </div>
         <section class="dati-finale">
           <div class="colonna-finale" data-colonna="partita"></div>
           <div class="colonna-finale" data-colonna="giocatori"></div>
@@ -386,6 +393,7 @@
     <script src="js/finale.js" defer></script>
     <script src="js/piu-due.js" defer></script>
     <script src="js/suoni.js" defer></script>
+    <script src="js/pannello.js" defer></script>
     <script src="js/script.js" defer></script>
   </body>
 </html>

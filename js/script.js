@@ -599,8 +599,8 @@
     scriviTesto('turn', 1);
   }
 
-  const COLORI = ['rosso', 'giallo', 'verde', 'blu'];
-  const COLORI_IN_INGLESE = { red: 'rosso', yellow: 'giallo', green: 'verde', blue: 'blu' };
+  const COLORI = ['rosso', 'giallo', 'blu'];
+  const COLORI_IN_INGLESE = { red: 'rosso', pink: 'rosso', yellow: 'giallo', blue: 'blu' };
   const quadratoColore = document.querySelector('.colore-attuale');
   const testoColore = trova('testo-colore');
 
@@ -961,7 +961,7 @@
     return risultato;
   }
 
-  const COLORI_PER_TABELLA = { rosso: 'red', giallo: 'yellow', verde: 'green', blu: 'blue' };
+  const COLORI_PER_TABELLA = { rosso: 'pink', giallo: 'yellow', blu: 'blue' };
 
   const partita = {
     turno: 0,
@@ -985,7 +985,7 @@
   }
 
   function giocaPartenza(carta, coloreCarta) {
-    const colore = nomeColore(coloreCarta) ?? window.UniWebcam?.coloreRilevato() ?? partita.coloreManuale;
+    const colore = nomeColore(coloreCarta) ?? nomeColore(window.UniWebcam?.coloreRilevato()) ?? partita.coloreManuale;
     const [peso, nomePeso] = PESI[0];
     partita.partenza = true;
     partita.gradino = 0;
@@ -1013,7 +1013,7 @@
     }
     if (!partita.partenza && partita.turno === 0) return giocaPartenza(carta, coloreCarta);
 
-    const colore = nomeColore(coloreCarta) ?? window.UniWebcam?.coloreRilevato() ?? partita.coloreManuale;
+    const colore = nomeColore(coloreCarta) ?? nomeColore(window.UniWebcam?.coloreRilevato()) ?? partita.coloreManuale;
     const slash = carta === '/';
     const stessoColore = colore === partita.colore;
     if (colore) {
@@ -1042,7 +1042,7 @@
     };
 
     const giocatore = giocatoreDelTurno(partita.turno);
-    partita.storia.push({ giocatore, carta, colore, peso, corsivo });
+    partita.storia.push({ giocatore, carta, colore, peso, corsivo, tempo: Date.now() });
 
     cambiaLettera(carta);
     if (colore) cambiaColore(colore);
@@ -1076,7 +1076,7 @@
     };
 
     const giocatore = giocatoreDelTurno(partita.turno);
-    partita.storia.push({ giocatore, carta: CARTA_CAMBIA_COLORE, colore, peso, corsivo: stato.corsivo });
+    partita.storia.push({ giocatore, carta: CARTA_CAMBIA_COLORE, colore, peso, corsivo: stato.corsivo, tempo: Date.now() });
 
     cambiaColore(colore);
     aggiornaInfo({ ...dati, asse: 'weight' });
@@ -1110,6 +1110,13 @@
     return migliore;
   }
 
+  function durataPartita(turni) {
+    const inizio = turni.find((turno) => turno.tempo)?.tempo;
+    if (!inizio) return '—';
+    const secondi = Math.round((Date.now() - inizio) / 1000);
+    return `${Math.floor(secondi / 60)}:${String(secondi % 60).padStart(2, '0')}`;
+  }
+
   function riepilogoPartita() {
     const turni = partita.storia;
     const vincitore = giocatoreDelTurno(partita.turno + 1);
@@ -1122,6 +1129,7 @@
 
     const generale = [
       ['Rounds', turni.length + 1],
+      ['Duration', durataPartita(turni)],
       ['Winner', `player ${vincitore}`],
       ['Dominant color', inTabella(piuFrequente(colori))],
       ['Color switches', cambiColore],
@@ -1141,14 +1149,21 @@
         ['PLAYER', numero],
         ['Result', haVinto ? 'winner' : '2nd'],
         ['Cards played', suoi.length + (haVinto ? 1 : 0)],
-        ['Last card', haVinto ? 'back' : (suoi[suoi.length - 1]?.carta ?? '—')],
+        ['Last card', haVinto ? 'UNI' : (suoi[suoi.length - 1]?.carta ?? '—')],
         ['+2 played', conta(suoi, (turno) => turno.carta === '+2')],
         ['Top color', inTabella(piuFrequente(suoi.map((turno) => turno.colore).filter(Boolean)))],
         ['Max weight', pesoMassimo(suoi)],
+        ['Avg weight', suoi.length ? Math.round(suoi.reduce((somma, turno) => somma + turno.peso, 0) / suoi.length) : '—'],
       ];
     });
 
-    return { vincitore, generale, pesi, giocatori };
+    return { vincitore, generale, pesi, giocatori, andamento: turni.map((turno) => turno.peso),
+      picco: turni.reduce((migliore, turno, i) => {
+        if (turno.carta === CARTA_CAMBIA_COLORE) return migliore;
+        if (migliore && turno.peso <= migliore.peso) return migliore;
+        return { carta: turno.carta, peso: turno.peso, corsivo: turno.corsivo, giocatore: turno.giocatore, turno: i + 1 };
+      }, null),
+    };
   }
 
   function azzeraPartita() {
@@ -1284,7 +1299,19 @@ addEventListener('carta-rilevata', (e) => {
   else giocaCarta(e.detail.carta, e.detail.colore);
 });
 
-const TASTI_COLORE = { r: 'rosso', y: 'giallo', g: 'verde', b: 'blu' };
+const TASTI_COLORE = { r: 'rosso', y: 'giallo', b: 'blu' };
+
+const ATTESA_COLORE_TASTIERA = 800;
+let cartaInAttesa = null;
+
+function giocaInAttesa(colore) {
+  if (!cartaInAttesa) return;
+  clearTimeout(cartaInAttesa.timer);
+  const { carta } = cartaInAttesa;
+  cartaInAttesa = null;
+  if (colore) UniDashboard.impostaColoreManuale(colore);
+  giocaCarta(carta, colore);
+}
 
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey) return;
@@ -1300,10 +1327,19 @@ addEventListener('keydown', (e) => {
     return;
   }
 
-  if (e.key.toLowerCase() === 'c') aspettaColore();
-  else if (e.key.toLowerCase() === 'f') finePartita();
-  else if (e.key === '+') giocaCarta('+2');
-  else if (/^[0-9/]$/.test(e.key)) giocaCarta(e.key);
-  else if (TASTI_COLORE[e.key.toLowerCase()]) UniDashboard.impostaColoreManuale(TASTI_COLORE[e.key.toLowerCase()]);
-  else if (e.key === 'Escape') UniDashboard.azzeraPartita();
+  const tasto = e.key.toLowerCase();
+  const carta = tasto === '+' || tasto === 'p' ? '+2' : /^[0-9/]$/.test(tasto) ? tasto : null;
+
+  if (carta) {
+    giocaInAttesa();
+    cartaInAttesa = { carta, timer: setTimeout(giocaInAttesa, ATTESA_COLORE_TASTIERA) };
+  } else if (TASTI_COLORE[tasto] && cartaInAttesa) {
+    giocaInAttesa(TASTI_COLORE[tasto]);
+  } else {
+    giocaInAttesa();
+    if (tasto === 'c') aspettaColore();
+    else if (tasto === 'f') finePartita();
+    else if (TASTI_COLORE[tasto]) UniDashboard.impostaColoreManuale(TASTI_COLORE[tasto]);
+    else if (e.key === 'Escape') UniDashboard.azzeraPartita();
+  }
 });

@@ -23,12 +23,11 @@
   const DURATA_SPOSTAMENTO = 700;
   const DURATA_GIOCATORE = 600;
   const DURATA_ETICHETTA = 700;
-  const MARGINE_ETICHETTA = 0.35;
+  const MARGINE_ETICHETTA = 0.5;
   const PAUSA_RIGHE = 65;
   const ATTESA_FONT_MAX = 1500;
 
   const MARGINE = 0.05;
-  const LINEA_DI_BASE = 0.55;
   const ALTEZZA_SOPRA = 1 / 3;
   const SPAZIO_TRA_RIGHE = 0.3;
   const ALTEZZA_UNI_MAX = 0.4;
@@ -46,6 +45,8 @@
   const titoloSotto = schermata.querySelector('[data-titolo="vincitore"]');
   const titoloInverso = schermata.querySelector('[data-titolo="inverso"]');
   const etichetta = schermata.querySelector('.etichetta-sopra');
+  const fondo = schermata.querySelector('.fondo-finale');
+  const ritaglioFondo = schermata.querySelector('.ritaglio-fondo');
   const ritaglioEtichetta = schermata.querySelector('.ritaglio-etichetta');
   const rivelaSopra = schermata.querySelector('.rivela-sopra');
   const rivelaSotto = schermata.querySelector('.rivela');
@@ -116,7 +117,7 @@
   }
 
   function preparaQuadro() {
-    const area = pannello.getBoundingClientRect();
+    const area = disegno.parentElement.getBoundingClientRect();
     if (!area.width || !area.height || !sotto) return null;
 
     const spazio = area.width * (1 - 2 * MARGINE);
@@ -128,9 +129,14 @@
       (area.height * ALTEZZA_UNI_MAX) / (METRICHE.maiuscole * corpoSopra),
     );
 
-    const baseSotto = area.height * LINEA_DI_BASE;
     const maiuscoleSotto = METRICHE.maiuscole * corpoSotto;
-    const baseSopra = baseSotto - maiuscoleSotto * (1 + SPAZIO_TRA_RIGHE);
+    const maiuscoleSopra = METRICHE.maiuscole * corpoSopra;
+    const spazioRiquadri = pannello.getBoundingClientRect().width * 0.012;
+    const altezzaEtichetta = maiuscoleSopra * (1 + 2 * MARGINE_ETICHETTA);
+    const baseSopra = (altezzaEtichetta + maiuscoleSopra) / 2;
+    const cimaFondo = altezzaEtichetta + spazioRiquadri;
+    const baseSotto =
+      cimaFondo + (area.height - cimaFondo + maiuscoleSotto - METRICHE.discendenti * corpoSotto) / 2;
 
     disegno.setAttribute('viewBox', `0 0 ${area.width} ${area.height}`);
     titoloUni.setAttribute('font-size', corpoSopra.toFixed(2));
@@ -165,7 +171,10 @@
       sopra: misuraTesto(sopra.testo, sopra.medi, corpoSopra),
       baseSotto,
       baseSopra,
-      raggio: parseFloat(getComputedStyle(pannello).borderTopLeftRadius) || 0,
+      altezza: area.height,
+      altezzaEtichetta,
+      cimaFondo,
+      raggio: pannello.getBoundingClientRect().width * 0.024,
     };
   }
 
@@ -178,6 +187,10 @@
     schermata.style.setProperty('--finale-larghezza', `${area.width}px`);
     schermata.style.setProperty('--finale-altezza', `${area.height}px`);
     if (riquadro) schermata.style.setProperty('--finale-raggio', getComputedStyle(riquadro).borderTopLeftRadius);
+    schermata.style.setProperty('--gap-finale', `${area.width * 0.012}px`);
+    schermata.style.setProperty('--raggio-grande', `${area.width * 0.024}px`);
+    schermata.style.setProperty('--raggio-piccolo', `${area.width * 0.009}px`);
+    misuraDati();
     quadro = preparaQuadro();
     if (ultimoStato) disegna(ultimoStato);
   }
@@ -224,24 +237,23 @@
       pezzo.style.fontWeight = String(PESO_TITOLI);
     });
     rivelaSopra.setAttribute('width', (tra(0, parolaSopra.destra + corpoSopra * 0.05, stato.rivelaSopra) + corpoSopra).toFixed(1));
-    disegnaEtichetta(stato.etichetta, x, scala);
+    disegnaEtichetta(stato.etichetta, x, scala, stato.baseSopra);
 
     lineaOrizzontale('maiuscole-sopra', stato.baseSopra - corpoSopra * scala * METRICHE.maiuscole);
     lineaOrizzontale('base-sopra', stato.baseSopra);
   }
 
-  function disegnaEtichetta(apertura, spostamento, scala) {
-    const maiuscole = quadro.corpoSopra * METRICHE.maiuscole;
-    const bordo = maiuscole * MARGINE_ETICHETTA;
-    const sinistra = (quadro.larghezza * MARGINE - spostamento) / scala;
-    const destra = (quadro.larghezza * (1 - MARGINE) - spostamento) / scala;
-    const sopraBordo = -maiuscole - bordo;
-    const sottoBordo = bordo;
+  function disegnaEtichetta(apertura, spostamento, scala, base) {
+    const sinistra = -spostamento / scala;
+    const destra = (quadro.larghezza - spostamento) / scala;
+    const sopraBordo = -quadro.baseSopra / scala;
+    const sottoBordo = (quadro.altezzaEtichetta - quadro.baseSopra) / scala;
     const larghezza = (destra - sinistra) * apertura;
     const altezza = (sottoBordo - sopraBordo) * apertura;
     const x = (sinistra + destra - larghezza) / 2;
     const y = (sopraBordo + sottoBordo - altezza) / 2;
-    const raggio = Math.min(quadro.raggio * 2.5 / scala, larghezza / 2, altezza / 2);    [etichetta, ritaglioEtichetta].forEach((rettangolo) => {
+    const raggio = Math.min(quadro.raggio / scala, larghezza / 2, altezza / 2);
+    [etichetta, ritaglioEtichetta].forEach((rettangolo) => {
       rettangolo.setAttribute('x', x.toFixed(2));
       rettangolo.setAttribute('y', y.toFixed(2));
       rettangolo.setAttribute('width', larghezza.toFixed(2));
@@ -274,9 +286,25 @@
     lineaOrizzontale('discendenti', baseSotto + corpoVisto * METRICHE.discendenti, visibile);
   }
 
+  function disegnaFondo(apertura) {
+    const y = tra(0, quadro.cimaFondo, apertura);
+    [fondo, ritaglioFondo].forEach((rettangolo) => {
+      rettangolo.setAttribute('x', '0');
+      rettangolo.setAttribute('y', y.toFixed(2));
+      rettangolo.setAttribute('width', quadro.larghezza.toFixed(2));
+      rettangolo.setAttribute('height', Math.max(quadro.altezza - y, 0).toFixed(2));
+      rettangolo.setAttribute('rx', quadro.raggio.toFixed(2));
+    });
+  }
+
   function disegna(stato) {
     ultimoStato = stato;
+    const area = disegno.parentElement.getBoundingClientRect();
+    if (!quadro || Math.abs(area.width - quadro.larghezza) > 0.5 || Math.abs(area.height - quadro.altezza) > 0.5) {
+      quadro = preparaQuadro();
+    }
     if (!quadro) return;
+    disegnaFondo(stato.fondo);
     disegnaSopra(stato);
     disegnaSotto(stato);
   }
@@ -291,6 +319,7 @@
     pesiSotto: sotto.medi,
     rivelaSotto: 0,
     etichetta: 0,
+    fondo: 0,
   });
 
   function statoRiduzione(t) {
@@ -302,18 +331,17 @@
     return { ...statoBase(), scalaSopra: 1, baseSopra: alCentro(1), cambio: uscita(t), rivelaSopra: morbido(t) };
   }
 
+  const statoEtichetta = (t) => ({ ...statoCambio(1), etichetta: allarga(t) });
+
   function statoSpostamento(t) {
     return {
-      ...statoBase(),
-      scalaSopra: 1,
+      ...statoEtichetta(1),
       baseSopra: tra(alCentro(1), quadro.baseSopra, morbido(t)),
-      cambio: 1,
-      rivelaSopra: 1,
+      fondo: morbido(t),
     };
   }
 
-  const statoEtichetta = (t) => ({ ...statoSpostamento(1), etichetta: allarga(t) });
-  const statoGiocatore = (t) => ({ ...statoEtichetta(1), rivelaSotto: morbido(t) });
+  const statoGiocatore = (t) => ({ ...statoSpostamento(1), rivelaSotto: morbido(t) });
   const statoFermo = (pesiSotto) => ({ ...statoGiocatore(1), pesiSotto });
 
   const mano = { x: null, tempo: 0, spinta: 0, direzione: 1, storia: [], pesi: [] };
@@ -387,14 +415,186 @@
     return gruppo;
   }
 
+  const PESI_GRAFICO = [300, 400, 500, 700, 800, 900];
+  const SVG = 'http://www.w3.org/2000/svg';
+
+  function creaSvg(nome, attributi, genitore) {
+    const elemento = document.createElementNS(SVG, nome);
+    Object.entries(attributi).forEach(([chiave, valore]) => elemento.setAttribute(chiave, valore));
+    genitore.append(elemento);
+    return elemento;
+  }
+
+  function creaGrafico(pesi, conteggi = {}) {
+    const contenitore = document.createElement('div');
+    contenitore.className = 'riga-finale grafico-finale';
+    const etichette = document.createElement('div');
+    etichette.className = 'etichette-grafico';
+    const numeri = document.createElement('div');
+    numeri.className = 'etichette-grafico conteggi-grafico';
+    const area = document.createElement('div');
+    area.className = 'area-grafico';
+    const disegno = document.createElementNS(SVG, 'svg');
+    disegno.setAttribute('viewBox', '0 0 100 100');
+    disegno.setAttribute('preserveAspectRatio', 'none');
+    disegno.setAttribute('aria-hidden', 'true');
+    const righello = document.createElementNS(SVG, 'svg');
+    righello.setAttribute('class', 'righello-grafico');
+    righello.setAttribute('viewBox', '0 0 100 10');
+    righello.setAttribute('preserveAspectRatio', 'none');
+    righello.setAttribute('aria-hidden', 'true');
+
+    const valori = pesi.length ? pesi : [300];
+    const colonne = Math.max(valori.length - 1, 1);
+    const y = (peso) => 100 - ((peso - 300) / 600) * 100;
+
+    const griglia = creaSvg('g', { class: 'griglia-grafico' }, disegno);
+    const tacche = creaSvg('g', { class: 'tacche-grafico' }, disegno);
+    for (let i = 0; i <= colonne; i += 1) {
+      const x = (i / colonne) * 100;
+      creaSvg('line', { x1: x, x2: x, y1: 0, y2: 100 }, griglia);
+    }
+    for (let peso = 300; peso <= 900; peso += 25) {
+      const conLinea = PESI_GRAFICO.includes(peso);
+      const volte = conteggi[peso] ?? 0;
+      if (conLinea) {
+        creaSvg(
+          'line',
+          { class: volte ? 'tratteggio' : 'tratteggio spento', x1: -2.2, x2: 100, y1: y(peso), y2: y(peso) },
+          griglia,
+        );
+        const etichetta = document.createElement('span');
+        etichetta.textContent = String(peso);
+        etichetta.style.top = `${y(peso)}%`;
+        etichette.append(etichetta);
+        if (volte) {
+          const conteggio = document.createElement('span');
+          conteggio.textContent = `×${volte}`;
+          conteggio.style.top = `${y(peso)}%`;
+          numeri.append(conteggio);
+        }
+      }
+      creaSvg('line', { x1: conLinea ? -2.2 : -1.3, x2: -0.2, y1: y(peso), y2: y(peso) }, tacche);
+    }
+    for (let i = 0; i <= 100; i += 1) creaSvg('line', { x1: i, x2: i, y1: 0, y2: 10 }, righello);
+
+    const passo = valori.length > 1 ? 100 / (valori.length - 1) : 0;
+    const punti = valori.map((peso, i) => [i * passo, y(peso)]);
+    let percorso = `M${punti[0][0]} ${punti[0][1]}`;
+    for (let i = 1; i < punti.length; i += 1) {
+      const [x0, y0] = punti[i - 1];
+      const [x1, y1] = punti[i];
+      const meta = (x0 + x1) / 2;
+      percorso += ` C${meta} ${y0} ${meta} ${y1} ${x1} ${y1}`;
+    }
+    creaSvg('path', { class: 'linea-grafico', d: percorso }, disegno);
+    punti.forEach(([px, py], i) => {
+      const ultimo = i === punti.length - 1;
+      creaSvg('path', { class: ultimo ? 'punto-grafico ultimo' : 'punto-grafico', d: `M${px} ${py}h0` }, disegno);
+    });
+
+    area.append(disegno, righello);
+    contenitore.append(etichette, area, numeri);
+    return contenitore;
+  }
+
+  function creaPicco(picco) {
+    const blocco = document.createElement('div');
+    blocco.className = 'blocco-finale picco-finale';
+    const sorgente = document.getElementById('disegno-lettera');
+    if (!picco || !sorgente) return blocco;
+    const quadroPicco = document.createElement('div');
+    quadroPicco.className = 'riga-finale quadro-picco';
+    const copia = sorgente.cloneNode(true);
+    copia.querySelectorAll('[id]').forEach((elemento) => elemento.removeAttribute('id'));
+    copia.querySelector('title')?.remove();
+    copia.querySelector('.linee-verticali')?.remove();
+    ['id', 'role', 'aria-labelledby'].forEach((nome) => copia.removeAttribute(nome));
+    copia.setAttribute('aria-hidden', 'true');
+    const glifo = copia.querySelector('.lettera');
+    if (glifo) {
+      glifo.textContent = picco.carta;
+      glifo.setAttribute('x', '0');
+      glifo.setAttribute('text-anchor', 'middle');
+      glifo.style.fontWeight = String(picco.peso);
+      glifo.style.fontStyle = picco.corsivo ? 'italic' : 'normal';
+      glifo.parentElement.removeAttribute('class');
+      glifo.parentElement.removeAttribute('transform');
+    }
+    quadroPicco.append(copia);
+    blocco.append(creaTesta('Peak', `wght ${picco.peso}`, false), quadroPicco);
+    return blocco;
+  }
+
+  function creaSpecimen(carte) {
+    const blocco = document.createElement('div');
+    blocco.className = 'blocco-finale specimen-finale';
+    const tavolo = document.createElement('div');
+    tavolo.className = 'tavolo-finale';
+    const colonne = Math.max(1, Math.ceil(Math.sqrt(carte.length * 1.6)));
+    tavolo.style.setProperty('--colonne', String(colonne));
+    tavolo.style.setProperty('--righe', String(Math.max(1, Math.ceil(carte.length / colonne))));
+    carte.forEach(({ carta, peso, corsivo }) => {
+      const riga = document.createElement('span');
+      riga.className = 'riga-finale';
+      const glifo = document.createElement('span');
+      glifo.className = 'glifo-finale';
+      glifo.textContent = carta;
+      glifo.style.fontWeight = String(peso);
+      glifo.style.fontStyle = corsivo ? 'italic' : 'normal';
+      riga.append(glifo);
+      tavolo.append(riga);
+    });
+    blocco.append(creaTesta('CARDS', carte.length, false), tavolo);
+    return blocco;
+  }
+
+  function creaTesta(titolo, valore, vincitore) {
+    const testa = document.createElement('div');
+    testa.className = vincitore ? 'riga-finale testa-finale vincitore' : 'riga-finale testa-finale';
+    const nome = document.createElement('span');
+    const dato = document.createElement('span');
+    nome.textContent = titolo;
+    dato.textContent = String(valore);
+    testa.append(nome, dato);
+    return testa;
+  }
+
   function scriviDati(riepilogo) {
-    const gruppiPartita = document.createElement('div');
-    gruppiPartita.className = 'gruppi-partita';
-    gruppiPartita.append(creaGruppo(riepilogo.generale), creaGruppo(riepilogo.pesi));
-    colonnaPartita.replaceChildren(gruppiPartita);
-    colonnaGiocatori.replaceChildren(
-      ...riepilogo.giocatori.map((righe, i) => creaGruppo(righe, i + 1 === riepilogo.vincitore)),
+    const [, ...generale] = riepilogo.generale;
+    const [, giri] = riepilogo.generale[0];
+    const sintesi = generale.filter(([nome]) => nome !== 'Winner');
+    const blocco = document.createElement('div');
+    blocco.className = 'blocco-finale';
+    const tabelle = document.createElement('div');
+    tabelle.className = 'tabelle-finale';
+    const meta = Math.ceil(sintesi.length / 2);
+    tabelle.append(creaGruppo(sintesi.slice(0, meta)), creaGruppo(sintesi.slice(meta)));
+    const conteggi = Object.fromEntries(
+      riepilogo.pesi.map(([nome, volte]) => [Number(String(nome).match(/\d+/)?.[0]), Number(volte)]),
     );
+    blocco.append(creaTesta('GAME', `${giri} rounds`, false), creaGrafico(riepilogo.andamento ?? [], conteggi), tabelle);
+    colonnaPartita.replaceChildren(blocco);
+    colonnaGiocatori.replaceChildren(
+      ...riepilogo.giocatori.map(([[titolo, numero], ...righe], i) => {
+        const vince = i + 1 === riepilogo.vincitore;
+        const giocatore = document.createElement('div');
+        giocatore.className = 'blocco-finale';
+        giocatore.append(creaTesta(titolo, numero, vince), creaGruppo(righe));
+        return giocatore;
+      }),
+    );
+    dati.querySelector('.picco-finale')?.remove();
+    misuraDati();
+  }
+
+  function misuraDati() {
+    if (!colonnaGiocatori.childElementCount) return;
+    colonnaGiocatori.style.height = 'max-content';
+    const respiro = parseFloat(getComputedStyle(dati).fontSize) * 0.4;
+    const altezza = colonnaGiocatori.getBoundingClientRect().height + respiro;
+    colonnaGiocatori.style.height = '';
+    pannello.style.setProperty('--altezza-dati', `${Math.ceil(altezza)}px`);
   }
 
   async function mostraRighe(numero) {
@@ -439,6 +639,7 @@
     scriviDati(riepilogo);
     disegno.style.visibility = 'hidden';
     schermata.classList.remove('colorata');
+    pannello.classList.toggle('intero', !movimentoRidotto.matches);
     schermata.hidden = false;
     document.documentElement.setAttribute('data-finale', '');
     window.UniSuoni?.finaleInizio();
@@ -466,14 +667,15 @@
     await anima(numero, DURATA_CAMBIO, statoCambio);
     if (numero !== giro) return;
 
-    await anima(numero, DURATA_SPOSTAMENTO, statoSpostamento);
-    if (numero !== giro) return;
-
     await anima(numero, DURATA_ETICHETTA, statoEtichetta);
     if (numero !== giro) return;
 
+    pannello.classList.remove('intero');
     schermata.classList.add('colorata');
     window.UniSuoni?.finaleColore();
+    await anima(numero, DURATA_SPOSTAMENTO, statoSpostamento);
+    if (numero !== giro) return;
+
     await anima(numero, DURATA_GIOCATORE, statoGiocatore);
     if (numero !== giro) return;
 

@@ -1,0 +1,55 @@
+.pannello-carte {
+  position: fixed;
+  right: 1.2rem;
+  bottom: 1.2rem;
+  z-index: 11;
+  display: grid;
+  gap: 0.6rem;
+  width: 15rem;
+  padding: 0.9rem;
+  border-radius: 1rem;
+  background: var(--sfondo);
+  box-shadow: inset 0 0 0 1px var(--linea);
+  color: var(--bianco);
+  font-family: var(--carattere);
+  font-size: 0.85rem;
+}
+
+.pannello-carte[hidden] {
+  display: none;
+}
+
+.pannello-carte h2 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: inherit;
+  font-weight: 800;
+}
+
+.pannello-carte h2 span {
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.pannello-carte button {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0.7rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.08);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pannello-carte button small {
+  opacity: 0.7;
+}
+
+.pannello-carte button[aria-pressed='true'] {
+  background: var(--accento);
+  color: var(--su-accento);
+}

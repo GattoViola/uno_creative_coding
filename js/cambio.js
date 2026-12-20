@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const COLORI = ['rosso', 'giallo', 'verde', 'blu'];
+  const COLORI = ['rosso', 'giallo', 'blu'];
   const PAUSA_FINALE = 1000;
 
   const schermata = document.getElementById('cambio-colore');
