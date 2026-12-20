@@ -985,11 +985,12 @@
   }
 
   function giocaPartenza(carta, coloreCarta) {
-    const colore = nomeColore(coloreCarta) ?? nomeColore(window.UniWebcam?.coloreRilevato()) ?? partita.coloreManuale;
+    const colore = nomeColore(coloreCarta) ?? partita.coloreManuale ?? nomeColore(window.UniWebcam?.coloreRilevato());
     const [peso, nomePeso] = PESI[0];
     partita.partenza = true;
     partita.gradino = 0;
     partita.colore = colore;
+    partita.coloreManuale = colore;
 
     cambiaLettera(carta);
     if (colore) cambiaColore(colore);
@@ -1013,12 +1014,13 @@
     }
     if (!partita.partenza && partita.turno === 0) return giocaPartenza(carta, coloreCarta);
 
-    const colore = nomeColore(coloreCarta) ?? nomeColore(window.UniWebcam?.coloreRilevato()) ?? partita.coloreManuale;
+    const colore = nomeColore(coloreCarta) ?? partita.coloreManuale ?? nomeColore(window.UniWebcam?.coloreRilevato());
     const slash = carta === '/';
     const stessoColore = colore === partita.colore;
     if (colore) {
       if (!slash) partita.gradino = stessoColore ? Math.min(partita.gradino + 1, PESI.length - 1) : 0;
       partita.colore = colore;
+      partita.coloreManuale = colore;
     } else {
       console.warn('[UniDashboard] nessun colore rilevato: inquadra la carta o premi r/y/g/b.');
     }
@@ -1063,6 +1065,7 @@
 
     partita.gradino = 0;
     partita.colore = colore;
+    partita.coloreManuale = colore;
     partita.turno += 1;
 
     const [peso, nomePeso] = PESI[partita.gradino];
@@ -1170,6 +1173,7 @@
     partita.storia = [];
     partita.turno = 0;
     partita.colore = null;
+    partita.coloreManuale = null;
     partita.gradino = 0;
     partita.partenza = false;
     window.UniSuoni?.nuovaPartita();
