@@ -34,7 +34,7 @@
 
 :root[data-tinta='giallo'] {
   --tinta: var(--giallo);
-  --su-tinta: var(--sfondo);
+  --su-tinta: var(--bianco);
 }
 
 :root[data-tinta='magenta'] {

@@ -140,7 +140,8 @@
       : (fatto) => requestAnimationFrame(fatto);
 
   async function guarda() {
-    if (!occupato && video.readyState >= 2 && !video.paused) {
+    const inAscolto = document.documentElement.hasAttribute('data-cambio-colore');
+    if (!occupato && !inAscolto && video.readyState >= 2 && !video.paused) {
       occupato = true;
       try {
         await mani.send({ image: video });

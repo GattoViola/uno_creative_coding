@@ -1129,6 +1129,10 @@
 
   function ciclo() {
     if (!flusso) return;
+    if (document.documentElement.hasAttribute('data-cambio-colore')) {
+      requestAnimationFrame(ciclo);
+      return;
+    }
 
     copiaImmagine();
     const simbolo = trovaSimbolo();
