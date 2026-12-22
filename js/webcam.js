@@ -8,6 +8,7 @@
   const SATURAZIONE_MIN = 0.4;
   const SATURAZIONE_MIN_VERDE = 0.25;
   const CONFINE_GIALLO_VERDE = 60;
+  const CONFINE_BLU_ROSA = 280;
   const LUMINOSITA_MIN = 0.25;
   const SIMBOLO_MIN = 0.0005;
   const FOTOGRAMMI_STABILI = 10;
@@ -62,6 +63,7 @@
   const SLASH_RIEMPIMENTO = 0.75;
 
   const COLORI = ['rosso', 'giallo', 'verde', 'blu'];
+  const COLORI_CAMBIO = [0, 1, 3];
   const GLIFI_AMMESSI = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '+2', '/'];
   const SIMBOLO_AL_CENTRO = { '+2': '+' };
   const LETTURA_DUE_CARTE = 'due carte';
@@ -125,7 +127,7 @@
 
     if (tinta >= CONFINE_GIALLO_VERDE && tinta < 170) return 2;
     if (saturazione < SATURAZIONE_MIN) return -1;
-    if (tinta < 20 || tinta >= 330) return 0;
+    if (tinta < 20 || tinta >= CONFINE_BLU_ROSA) return 0;
     if (tinta < CONFINE_GIALLO_VERDE) return 1;
     if (tinta < 270) return 3;
     return -1;
@@ -297,9 +299,16 @@
       const buco = esplora(inizio);
       if (buco && buco.n >= 6) buchi.push(buco);
     }
-    if (!buchi.some((b) => b.n >= minimo)) return null;
+    const contiene = (fuori, dentro) =>
+      fuori !== dentro &&
+      fuori.minX < dentro.minX &&
+      fuori.maxX > dentro.maxX &&
+      fuori.minY < dentro.minY &&
+      fuori.maxY > dentro.maxY;
+    const senzaCornici = buchi.filter((buco) => !buchi.some((altro) => contiene(buco, altro)));
+    if (!senzaCornici.some((b) => b.n >= minimo)) return null;
 
-    const principale = buchi.reduce((a, b) => (b.n > a.n ? b : a));
+    const principale = senzaCornici.reduce((a, b) => (b.n > a.n ? b : a));
     return descriviGruppo([principale]);
   }
 
@@ -553,7 +562,7 @@
     }
 
     const minimo = (CAMBIO_COLORE_MIN * canvas.width * canvas.height) / (PASSO * PASSO);
-    const perColore = COLORI.map((_, colore) =>
+    const perColore = COLORI_CAMBIO.map((colore) =>
       macchie
         .filter((macchia) => macchia && macchia.colore === colore && macchia.n >= minimo)
         .sort((a, b) => b.n - a.n)
@@ -568,22 +577,20 @@
     let migliore = null;
     for (const r of perColore[0]) {
       for (const y of perColore[1]) {
-        for (const g of perColore[2]) {
-          for (const b of perColore[3]) {
-            const quattro = [r, y, g, b];
-            const area = r.n + y.n + g.n + b.n;
-            if (migliore && area <= migliore.area) continue;
-            if (sembraCambioColore(quattro, area)) migliore = { quattro, area };
-          }
+        for (const b of perColore[2]) {
+          const tre = [r, y, b];
+          const area = r.n + y.n + b.n;
+          if (migliore && area <= migliore.area) continue;
+          if (sembraCambioColore(tre, area)) migliore = { tre, area };
         }
       }
     }
     if (!migliore) return null;
 
-    const { quattro, area } = migliore;
+    const { tre, area } = migliore;
     const raggio = Math.sqrt(area / Math.PI);
-    const cx = quattro.reduce((somma, macchia) => somma + macchia.x, 0) / quattro.length;
-    const cy = quattro.reduce((somma, macchia) => somma + macchia.y, 0) / quattro.length;
+    const cx = tre.reduce((somma, macchia) => somma + macchia.x, 0) / tre.length;
+    const cy = tre.reduce((somma, macchia) => somma + macchia.y, 0) / tre.length;
     return {
       colore: 'tutti',
       cambiaColore: true,
@@ -591,7 +598,7 @@
       cy: zy + cy * PASSO,
       lato: raggio * 2 * PASSO,
       area,
-      pezzi: quattro.length,
+      pezzi: tre.length,
     };
   }
 
@@ -617,18 +624,18 @@
     }
   }
 
-  function sembraCambioColore(quattro, area) {
-    if (quattro.some((macchia) => macchia.n < area * CAMBIO_COLORE_QUOTA)) return false;
+  function sembraCambioColore(macchie, area) {
+    if (macchie.some((macchia) => macchia.n < area * CAMBIO_COLORE_QUOTA)) return false;
 
-    const toccate = quattro.every(
-      (macchia) => quattro.filter((altra) => macchia.vicine.has(altra.numero)).length >= 2,
+    const toccate = macchie.every(
+      (macchia) => macchie.filter((altra) => macchia.vicine.has(altra.numero)).length >= 2,
     );
     if (!toccate) return false;
 
     const raggio = Math.sqrt(area / Math.PI);
-    const cx = quattro.reduce((somma, macchia) => somma + macchia.x, 0) / quattro.length;
-    const cy = quattro.reduce((somma, macchia) => somma + macchia.y, 0) / quattro.length;
-    return quattro.every((macchia) => Math.hypot(macchia.x - cx, macchia.y - cy) <= raggio * CAMBIO_COLORE_VICINANZA);
+    const cx = macchie.reduce((somma, macchia) => somma + macchia.x, 0) / macchie.length;
+    const cy = macchie.reduce((somma, macchia) => somma + macchia.y, 0) / macchie.length;
+    return macchie.every((macchia) => Math.hypot(macchia.x - cx, macchia.y - cy) <= raggio * CAMBIO_COLORE_VICINANZA);
   }
 
   function descriviGruppo(gruppo) {
@@ -777,7 +784,32 @@
       if (i < inchiostro.length - lato) pila.push(i + lato);
     }
     if (simbolo.isola) return cifraIsolata(data, colore, lato);
-    return inchiostro;
+    return pezzoPiuGrande(inchiostro, lato);
+  }
+
+  function pezzoPiuGrande(maschera, lato) {
+    const visto = new Uint8Array(maschera.length);
+    let migliore = [];
+    for (let inizio = 0; inizio < maschera.length; inizio += 1) {
+      if (!maschera[inizio] || visto[inizio]) continue;
+      const pezzo = [];
+      const pila = [inizio];
+      visto[inizio] = 1;
+      while (pila.length) {
+        const i = pila.pop();
+        pezzo.push(i);
+        const x = i % lato;
+        for (const v of [x > 0 ? i - 1 : -1, x < lato - 1 ? i + 1 : -1, i - lato, i + lato]) {
+          if (v < 0 || v >= maschera.length || visto[v] || !maschera[v]) continue;
+          visto[v] = 1;
+          pila.push(v);
+        }
+      }
+      if (pezzo.length > migliore.length) migliore = pezzo;
+    }
+    const risultato = new Uint8Array(maschera.length);
+    migliore.forEach((i) => (risultato[i] = 1));
+    return risultato;
   }
 
   function puntiDi(maschera, lato) {
