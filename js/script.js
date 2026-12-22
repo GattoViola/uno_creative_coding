@@ -1242,4 +1242,6 @@ addEventListener('keydown', (e) => {
   else if (/^[0-9/]$/.test(e.key)) giocaCarta(e.key);
   else if (TASTI_COLORE[e.key.toLowerCase()]) UniDashboard.impostaColoreManuale(TASTI_COLORE[e.key.toLowerCase()]);
   else if (e.key === 'Escape') UniDashboard.azzeraPartita();
+
+  
 });
